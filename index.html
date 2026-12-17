@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎁 Rasca y Gana - WhatsApp</title>
+<style>
+  body{background:#008080;font-family:Arial;text-align:center;padding:10px;margin:0}
+  .ventana{background:#c0c0c0;border:3px solid #fff;border-right-color:#808080;border-bottom-color:#808080;max-width:640px;margin:auto;padding:12px}
+  .titulo{background:#000080;color:#fff;padding:8px;font-weight:bold;text-align:left}
+  input,textarea{width:92%;padding:11px;margin:5px 0;border:2px inset #fff;font-size:15px;font-family:Arial}
+  button{background:#c0c0c0;border:3px outset #fff;padding:12px 20px;font-weight:bold;font-size:16px;cursor:pointer;width:94%}
+  button:active{border-style:inset}
+  button.verde{background:#25D366;color:#fff}
+  button.was{background:#25D366;color:#fff;font-size:18px}
+  button.hablar{background:#25D366;color:#fff;font-size:20px;padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:#808080;padding:6px;margin-top:10px}
+  .rasca{background:linear-gradient(135deg,#d4af37,#b8860b);border:3px outset #fff;height:64px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;cursor:pointer;color:#fff;text-shadow:1px 1px 0 #000}
+  .rasca.revelado{background:#fff;color:#000;border:2px inset #fff;cursor:default}
+  .rasca.ganador{background:#00e676;border:3px solid gold;font-size:18px}
+  .rasca.perdedor{background:#eee;color:#999}
+  .codigo{background:yellow;padding:10px;border:2px dashed #000;font-weight:bold;margin:10px 0;word-break:break-all}
+  .hidden{display:none}
+  .cartel{background:#ffeb3b;border:4px solid #c41e1e;padding:15px;margin:15px 0;border-radius:12px;animation:parpadeo 1s infinite}
+  @keyframes parpadeo{50%{transform:scale(1.03)}}
+</style>
+</head>
+<body>
+
+<div class="ventana" id="pOperador">
+  <div class="titulo">🎁 Rasca y Gana - Operador</div>
+  <h1>🎁 CREAR RASCA</h1>
+  <input id="wasOp" placeholder="Tu WhatsApp Ej: 34645343344">
+  <input id="ganador" type="number" placeholder="Numero ganador secreto 1-20">
+  <input id="premio" placeholder="Premio Ej: 100€ o Cesta">
+  <input id="precio" placeholder="Precio Ej: 5">
+  <input id="bizum" placeholder="Tu Bizum Ej: 645343344">
+  <br><br>
+  <button onclick="crear()">▶️ GENERAR ENLACE PARA JUGADOR</button>
+  <p id="aviso" style="color:red"></p>
+  <div id="zonaEnlace" class="hidden">
+    <p><b>✅ ENLACE GENERADO:</b></p>
+    <textarea id="linkJugador" rows="4" readonly onclick="this.select()"></textarea>
+    <br>
+    <button class="verde" onclick="copiar()">📋 COPIAR ENLACE</button>
+    <p id="copiado" style="color:green;font-weight:bold"></p>
+    <button class="was" onclick="mandarWhatsEnlace()">💬 COMPARTIR POR WHATSAPP</button>
+    <div class="codigo" id="codigoHonradoOp"></div>
+  </div>
+  <p style="font-size:12px">Solo WhatsApp + Bizum. Felices Fiestas ❤️</p>
+</div>
+
+<div class="ventana hidden" id="pJugador">
+  <div class="titulo">🎁 Rasca y Gana - Jugador</div>
+  <h1 id="tJugador">🎁 RASCA Y GANA</h1>
+  <p id="infoJugador"></p>
+  <p><b>Toca 1 casilla para rascarla 👇</b></p>
+  <div class="grid" id="grid"></div>
+  <br>
+  <input id="nombreJugador" placeholder="Tu nombre">
+  <div id="zonaResultado" class="hidden">
+    <div id="cartelGanador" class="cartel hidden">
+      <h2>🎉🎉 ¡¡HAS GANADO!! 🎉🎉</h2>
+      <p id="textoPremio" style="font-size:18px;font-weight:bold"></p>
+      <p>Tu codigo es:</p>
+      <div class="codigo" id="codigoJugador"></div>
+      <button class="hablar" onclick="hablarWhats()">💬 HABLAR POR WHATSAPP PARA COBRAR</button>
+      <br><br>
+      <button onclick="comprobarCodigo()">🔍 COMPROBAR MI CODIGO</button>
+      <p id="resFinal" style="font-weight:bold"></p>
+    </div>
+    <div id="cartelPerdedor" class="hidden">
+      <h3>😢 Esta vez no te ha tocado</h3>
+      <p>Gracias por jugar, suerte la próxima vez ❤️</p>
+      <button class="was" onclick="hablarWhats()">💬 HABLAR POR WHATSAPP</button>
+    </div>
+  </div>
+  <p id="res"></p>
+</div>
+
+<script>
+var config = null;
+var elegido = 0;
+var miCodigo = "";
+var linkFinal = "";
+var yaRascado = false;
+function codificar(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+function decodificar(s){ return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+window.onload = function(){
+  if(location.hash && location.hash.length > 5){
+    try{ config = decodificar(location.hash.substring(1)); mostrarJugador(); }catch(e){ alert("Enlace no valido"); }
+  }
+};
+function crear(){
+  var wasOp = document.getElementById('wasOp').value.trim().replace(/[^0-9]/g,'');
+  var ganador = document.getElementById('ganador').value.trim().replace(/[^0-9]/g,'');
+  var premio = document.getElementById('premio').value.trim();
+  var precio = document.getElementById('precio').value.trim().replace(/[^0-9]/g,'');
+  var bizum = document.getElementById('bizum').value.trim().replace(/[^0-9]/g,'');
+  if(!wasOp || !ganador || !premio || !precio){
+    document.getElementById('aviso').innerText = "Rellena WhatsApp, numero ganador, premio y precio";
+    return;
+  }
+  document.getElementById('aviso').innerText = "";
+  var codigoHonrado = "HONRADO-" + (parseInt(ganador)*137 + 9871) + "-RASCA";
+  config = { wasOp: wasOp, ganador: ganador, premio: premio, precio: precio, bizum: bizum, codigoHonrado: codigoHonrado };
+  var base = location.href.split('#')[0];
+  linkFinal = base + "#" + codificar(config);
+  document.getElementById('zonaEnlace').classList.remove('hidden');
+  document.getElementById('linkJugador').value = linkFinal;
+  document.getElementById('codigoHonradoOp').innerText = "🔒 CODIGO HONRADO: " + codigoHonrado;
+  setTimeout(function(){ document.getElementById('linkJugador').select(); }, 100);
+}
+function copiar(){
+  var t = document.getElementById('linkJugador'); t.select(); t.setSelectionRange(0,99999);
+  try{ document.execCommand('copy'); document.getElementById('copiado').innerText = "✅ COPIADO."; }catch(e){}
+  if(navigator.clipboard){ navigator.clipboard.writeText(linkFinal).then(function(){ document.getElementById('copiado').innerText = "✅ COPIADO."; }); }
+}
+function mandarWhatsEnlace(){
+  var texto = "🎁 ¡Rasca y Gana! Premio: " + config.premio + ". Rasca aqui: " + linkFinal + " | Codigo honrado: " + config.codigoHonrado;
+  window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+}
+function mostrarJugador(){
+  document.getElementById('pOperador').classList.add('hidden');
+  document.getElementById('pJugador').classList.remove('hidden');
+  document.getElementById('tJugador').innerText = "🎁 RASCA Y GANA: " + config.premio;
+  document.getElementById('infoJugador').innerText = "Precio: " + config.precio + "€ por Bizum a " + config.bizum + " | Paga, rasca 1 casilla y habla por WhatsApp";
+  var grid = document.getElementById('grid'); grid.innerHTML = "";
+  for(var i=1;i<=20;i++){
+    (function(n){
+      var d = document.createElement('div');
+      d.className = 'rasca'; d.innerText = "🎁";
+      d.onclick = function(){ rascar(n, d); };
+      grid.appendChild(d);
+    })(i);
+  }
+}
+function rascar(n, el){
+  if(yaRascado){ alert("Ya rascaste tu casilla"); return; }
+  yaRascado = true;
+  elegido = n;
+  var numeroHonrado = (parseInt(config.ganador)*137 + 9871);
+  var esGanador = (String(n) === String(config.ganador));
+  if(esGanador){
+    miCodigo = "COD-RASCA-" + n + "-" + numeroHonrado;
+    el.classList.add('revelado','ganador'); el.innerText = "🎉 " + config.premio;
+    document.getElementById('zonaResultado').classList.remove('hidden');
+    document.getElementById('cartelGanador').classList.remove('hidden');
+    document.getElementById('textoPremio').innerText = "Te ha tocado: " + config.premio;
+    document.getElementById('codigoJugador').innerText = "💬 TU CODIGO: " + miCodigo;
+  } else {
+    var aleatorio = Math.floor(Math.random()*9000+1000);
+    if(aleatorio === numeroHonrado) aleatorio += 1;
+    miCodigo = "COD-RASCA-" + n + "-" + aleatorio;
+    el.classList.add('revelado','perdedor'); el.innerText = "❌";
+    document.getElementById('zonaResultado').classList.remove('hidden');
+    document.getElementById('cartelPerdedor').classList.remove('hidden');
+  }
+}
+function hablarWhats(){
+  var nombre = document.getElementById('nombreJugador').value.trim() || "Jugador";
+  var mensaje = "Hola, soy " + nombre + ". He rascado la casilla " + elegido + ". Mi codigo es: " + miCodigo + ". Quiero hablar contigo.";
+  window.open("https://wa.me/" + config.wasOp + "?text=" + encodeURIComponent(mensaje), "_blank");
+}
+function comprobarCodigo(){
+  var numeroHonrado = (parseInt(config.ganador)*137 + 9871);
+  var codigoCorrecto = "COD-RASCA-" + config.ganador + "-" + numeroHonrado;
+  if(miCodigo === codigoCorrecto){
+    document.getElementById('resFinal').innerHTML = "🎉 ¡HAS GANADO! Tu codigo es CORRECTO. Habla por WhatsApp y cobra " + config.premio;
+  } else {
+    document.getElementById('resFinal').innerHTML = "Tu codigo no es el correcto. Gracias por jugar.";
+  }
+}
+</script>
+</body>
+</html>
